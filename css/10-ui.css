@@ -927,10 +927,18 @@ body::before {
 }
 /* 知识点高亮 */
 .kp-strong {
-  background: transparent; color: #fff; font-weight: 800;
+  background: transparent !important;
+  color: #ffffff;
+  font-weight: 800;
+  text-shadow: 0 0 18px rgba(125, 211, 252, 0.35);
 }
 .kp-hl {
-  background: rgba(56, 189, 248, 0.26); color: #fff; border-radius: 6px; padding: 0 2px;
+  background: rgba(56, 189, 248, 0.28);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 6px;
+  padding: 1px 6px;
+  border: 1px solid rgba(125, 211, 252, 0.35);
 }
 .kp-term {
   color: #eaf7ff; background: linear-gradient(180deg, transparent 56%, rgba(56, 189, 248, 0.34) 56%);
@@ -1472,14 +1480,14 @@ audio {
   max-width: calc(100vw - 24px);
   padding: 10px 16px;
   border-radius: 9999px;
-  background: var(--ui-glass-strong);
+  background: var(--ui-glass-dark-strong);
   backdrop-filter: var(--ui-blur);
   -webkit-backdrop-filter: var(--ui-blur);
   border: 1px solid var(--ui-border-strong);
   box-shadow: var(--ui-shadow-lift), var(--ui-rim);
 }
 .nb-ok {
-  font-size: 12px; font-weight: 700; color: var(--ui-green); white-space: nowrap;
+  font-size: 12px; font-weight: 700; color: #6ee7b7; white-space: nowrap;
 }
 .nb-actions {
   display: flex; gap: 8px;
