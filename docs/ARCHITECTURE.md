@@ -7,7 +7,7 @@
 
 这是一个「尘狩」的**纯静态个人作品集网站**，以 iOS 液态玻璃（Liquid Glass）为唯一视觉体系，包含：
 - 外层作品集：首页（作品展示）、作品详情页、关于作者页；
-- 核心内置作品 **学习工具**：C 语言（86 关 / 11 模块）与英语四级（62 关 / 7 模块）闯关式交互学习站；
+- 核心内置作品 **学习工具**：C 语言（86 关 / 11 模块）、Python（75 关 / 10 模块，零基础到精通）与英语四级（62 关 / 7 模块）闯关式交互学习站；
 - 独立作品目录 `works/`：**代码影院**（4 部实时代码生成短片 + 统一播放器）与 **游戏**（火柴人训练营横屏格斗小游戏）。
 
 架构上的“物理定律”：
@@ -16,7 +16,7 @@
 - **没有后端**：不发起业务网络请求，不收集、不上传数据；学习进度、草稿、外观与开屏偏好只存访问者本机浏览器。
 - **GitHub Pages 托管**：仓库 `chenshou666/chenshou666.github.io` 的 `main` 分支根目录即发布根目录，`.nojekyll` 已就位。
 - **必须支持 `file://` 双击打开**：全部资源使用相对路径；不使用 `type="module"`、`import()`、`fetch` 本地 JSON 或 Service Worker。
-- **经典 `<script>` 共享全局作用域**：`js/` 下 12 个脚本与 `content/` 下 18 个数据脚本共享同一个全局作用域，靠加载顺序表达依赖。
+- **经典 `<script>` 共享全局作用域**：`js/` 下 12 个脚本与 `content/` 下 28 个数据脚本共享同一个全局作用域，靠加载顺序表达依赖。
 - **CSS 靠层叠顺序**：`css/` 下 3 个文件严格按 `08 → 09 → 10` 加载，`10-ui.css` 必须最后。
 
 ## 2. 目录树与职责
@@ -46,13 +46,14 @@ chenshou666.github.io/              仓库根目录（= GitHub Pages 发布根�
 │  ├─ 05-views.js                   PORTFOLIO_DATA + render() 路由 + 作品集/课程/路线/关于/C 关卡页
 │  ├─ 06-cet4-engine.js             英语四级任务引擎：听力/阅读/写作/翻译/口语/模考、录音、判分
 │  ├─ 07-project-and-summary.js     7 天项目支线、我的总结页、openLevel()、答题奖励
-│  ├─ 08-c-checker.js               C 语言检查器：词法/语法分析、结构检查、运行输出比对、通关与胜利动画
+│  ├─ 08-c-checker.js               C / Python 代码检查器：词法/语法/缩进分析、结构检查、运行输出比对、通关与胜利动画
 │  ├─ 09-events.js                  全局事件委托（data-action/page/level/pick/option）、编辑器快捷键、首次 render()
 │  ├─ 10-splash.js                  开屏动画引擎（Canvas 2D 极光粒子 + 模式切换 + window.HTSplash.replay）
 │  ├─ 14-liquid-glass.js            液态玻璃视觉引擎（极光背景、光标高光、涟漪、「⚙ 外观」调节面板）
 │  └─ 15-ui-motion.js               页面切页动画、错峰入场、Dock 弹跳与滚动自动收起
 ├─ content/                         课程数据（经典脚本，先于 js/ 加载；只放数据）
 │  ├─ c/                            C 语言 11 个模块（c0–c10，id 1–86，共 86 关）
+│  ├─ python/                       Python 10 个模块（p0–p9，id 1–75，共 75 关，零基础到精通）
 │  └─ cet4/                         英语四级 7 个模块（m0,m1,m3,m4,m5,m2,m6，共 62 关）
 ├─ works/                           独立作品目录
 │  ├─ player.html                   「代码影院」统一播放器（返回作品集 + 4 部切换 + 影院横屏模式）
@@ -82,6 +83,7 @@ chenshou666.github.io/              仓库根目录（= GitHub Pages 发布根�
       #toast / #resetModal
     经典 <script>：
       content/c/c0..c10.js ×11            → window.C_MODULES
+      content/python/p0..p9.js ×10        → window.PYTHON_MODULES
       content/cet4/m0,m1,m3,m4,m5,m2,m6 ×7 → window.CET4_MODULES
       js/01-course-registry.js … js/09-events.js（末尾首次 render()）
       js/10-splash.js                     ← 立即启动或关闭开屏动画，暴露 window.HTSplash
@@ -131,8 +133,9 @@ chenshou666.github.io/              仓库根目录（= GitHub Pages 发布根�
 | 键 | 写入方 | 内容 | 参与导出/存档码 |
 | --- | --- | --- | --- |
 | `cquest.master.v1` | `js/02 save()` | C 课程进度状态 JSON | ✅ |
+| `cquest.python.v1` | `js/02 save()` | Python 课程进度状态 JSON | ✅ |
 | `cquest.cet4.v1` | `js/02 save()` | 四级课程进度状态 JSON | ✅ |
-| `cquest.course.v1` | `js/02 setCourse()` | 当前课程 `"c"` / `"cet4"` | ✅ |
+| `cquest.course.v1` | `js/02 setCourse()` | 当前课程 `"c"` / `"python"` / `"cet4"` | ✅ |
 | `cquest.appearance.v1` | `js/14 saveAppearance()` | 外观与开屏设置 `{blur, saturate, opacity, glare, bgSpeed, bgBright, bgAnim, splashMode}` | ✅ |
 | `codesword.reset.password.v1` | `js/02` | 重置进度/看答案密码哈希 | ✅ |
 | `cquest.project.v1` | `js/07` | 7 天项目完成状态 `{done:{1:true,…}}` | ❌ |

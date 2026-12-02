@@ -6,7 +6,7 @@
  * ========================================================================== */
 /* ==== 进度文件包：导出 / 导入（只含学习数据，不含个人信息） ==== */
 var CONTACT_QQ_GROUP="1129793963";/* 交流群号：填这里（例："123456789"），留空显示「筹备中」 */
-var PROGRESS_KEYS=["cquest.master.v1","cquest.cet4.v1","cquest.course.v1","cquest.appearance.v1","codesword.reset.password.v1"];
+var PROGRESS_KEYS=["cquest.master.v1","cquest.python.v1","cquest.cet4.v1","cquest.course.v1","cquest.appearance.v1","codesword.reset.password.v1"];
 function ensureProgressTools(){
  var v=document.getElementById("view");if(!v)return;
  if(v.querySelector(".progress-tools"))return;
@@ -17,7 +17,7 @@ function ensureProgressTools(){
   +'<div class="exercise-actions"><button class="btn btn-primary btn-small" data-action="export-progress">⬇ 导出进度文件</button>'
   +'<button class="btn btn-ghost btn-small" data-action="import-progress">⬆ 导入进度文件</button>'
   +'<input type="file" id="progressFile" accept="application/json,.json" hidden></div>'
-  +'<div class="hint progress-hint" id="progressHint">文件包含：C 语言进度、英语四级进度、外观设置、当前课程与答案锁密码。<b>不含</b>任何个人信息。</div>'
+  +'<div class="hint progress-hint" id="progressHint">文件包含：C 语言进度、Python 进度、英语四级进度、外观设置、当前课程与答案锁密码。<b>不含</b>任何个人信息。</div>'
   +'<div class="save-block">'
   +'<div class="challenge-label save-title">存档码 / 存档链接（任何设备都能用，不用登录）</div>'
   +'<p class="challenge-copy">点「生成」，复制得到的一串码或一条链接；到另一台设备打开本站，把码粘贴到下面「导入存档」即可接着学。</p>'

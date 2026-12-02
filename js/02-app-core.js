@@ -63,16 +63,37 @@ function highlightC(source){
  }
  return out;
 }
-function editorMarkup(value){
+function highlightPython(source){
+ const pattern=/#[^\n]*|(?:[rRbBuUfF]{0,2})(?:"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|@[A-Za-z_][\w.]*|\b(?:and|as|assert|async|await|break|case|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|match|nonlocal|not|or|pass|raise|return|try|while|with|yield)\b|\b(?:True|False|None|self|cls|int|float|str|bool|list|dict|set|tuple|bytes|bytearray|object|type|range|enumerate|zip|map|filter|len|print|input|open|sum|min|max|sorted|reversed|isinstance|issubclass|super|property|classmethod|staticmethod|Exception|ValueError|TypeError|KeyError|IndexError|ZeroDivisionError|FileNotFoundError|RuntimeError|StopIteration)\b|\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\d[\d_]*(?:\.[\d_]*)?(?:[eE][+-]?\d+)?[jJ]?)\b|[A-Za-z_]\w*|[\s\S]/gm;
+ let out="",match;
+ while((match=pattern.exec(source))!==null){
+  const token=match[0];let kind="";
+  if(token[0]==="#")kind="comment";
+  else if(token[0]==="@")kind="directive";
+  else if(/^(?:[rRbBuUfF]{0,2})["']/.test(token))kind="string";
+  else if(/^(?:and|as|assert|async|await|break|case|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|match|nonlocal|not|or|pass|raise|return|try|while|with|yield)$/.test(token))kind="keyword";
+  else if(/^(?:True|False|None|self|cls|int|float|str|bool|list|dict|set|tuple|bytes|bytearray|object|type|range|enumerate|zip|map|filter|len|print|input|open|sum|min|max|sorted|reversed|isinstance|issubclass|super|property|classmethod|staticmethod|Exception|ValueError|TypeError|KeyError|IndexError|ZeroDivisionError|FileNotFoundError|RuntimeError|StopIteration)$/.test(token))kind="type";
+  else if(/^(?:0[xXbBoO]|\d)/.test(token))kind="number";
+  else if(/^[A-Za-z_]\w*$/.test(token)&&/^\s*\(/.test(source.slice(pattern.lastIndex)))kind="function";
+  out+=kind?'<span class="syntax-'+kind+'">'+esc(token)+'</span>':esc(token);
+ }
+ return out;
+}
+function highlightCode(source,lang){
+ return lang==="python"?highlightPython(source):highlightC(source);
+}
+function editorMarkup(value,lang){
+ const isPy=lang==="python";
  const lineCount=Math.max(1,value.split("\n").length);
  const lineNums=Array.from({length:lineCount},function(_,i){return String(i+1)}).join("\n");
- return '<div class="ide-frame"><div class="ide-toolbar"><div class="ide-toolbar-left"><span class="ide-dots"><i></i><i></i><i></i></span><span class="ide-file">challenge.c</span></div><div class="ide-toolbar-right"><span class="ide-standard">C99+</span><span>本地编辑</span></div></div><div class="ide-body"><pre class="ide-gutter" id="editorLineNumbers" aria-hidden="true">'+lineNums+'</pre><div class="ide-workspace"><pre class="ide-highlight" id="codeHighlight" aria-hidden="true">'+highlightC(value)+'</pre><textarea class="code-input" id="codeAnswer" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="代码编辑器" placeholder="// 在这里写下你的代码">'+esc(value)+'</textarea></div></div><div class="ide-status"><span id="editorPosition">行 1 · 列 1</span><span>自动保存到此设备</span></div></div><div class="ide-help">Tab 缩进 · Enter 自动缩进 · 括号补全 · Ctrl + / 注释 · Ctrl + Enter 检查</div>';
+ return '<div class="ide-frame"><div class="ide-toolbar"><div class="ide-toolbar-left"><span class="ide-dots"><i></i><i></i><i></i></span><span class="ide-file">'+(isPy?"challenge.py":"challenge.c")+'</span></div><div class="ide-toolbar-right"><span class="ide-standard">'+(isPy?"Python 3":"C99+")+'</span><span>本地编辑</span></div></div><div class="ide-body"><pre class="ide-gutter" id="editorLineNumbers" aria-hidden="true">'+lineNums+'</pre><div class="ide-workspace"><pre class="ide-highlight" id="codeHighlight" aria-hidden="true">'+highlightCode(value,lang)+'</pre><textarea class="code-input" id="codeAnswer" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="代码编辑器" placeholder="'+(isPy?"# 在这里写下你的 Python 代码":"// 在这里写下你的代码")+'">'+esc(value)+'</textarea></div></div><div class="ide-status"><span id="editorPosition">行 1 · 列 1</span><span>自动保存到此设备</span></div></div><div class="ide-help">'+(isPy?"Tab / Shift+Tab 缩进 · Enter 自动缩进 · 括号补全 · Ctrl + / 注释 · Ctrl + Enter 检查":"Tab 缩进 · Enter 自动缩进 · 括号补全 · Ctrl + / 注释 · Ctrl + Enter 检查")+'</div>';
 }
 function updateEditor(){
  const input=document.getElementById("codeAnswer");
  if(!input)return;
  const highlight=document.getElementById("codeHighlight"),gutter=document.getElementById("editorLineNumbers"),position=document.getElementById("editorPosition"),value=input.value;
- highlight.innerHTML=highlightC(value);
+ const lang=(activeLevel&&activeLevel.lang)||(activeCourse==="python"?"python":"c");
+ highlight.innerHTML=highlightCode(value,lang);
  gutter.textContent=Array.from({length:Math.max(1,value.split("\n").length)},function(_,i){return String(i+1)}).join("\n");
  highlight.style.transform="translate("+(-input.scrollLeft)+"px,"+(-input.scrollTop)+"px)";gutter.style.transform="translateY("+(-input.scrollTop)+"px)";
  const before=value.slice(0,input.selectionStart),line=before.split("\n").length,column=before.length-before.lastIndexOf("\n");

@@ -19,6 +19,17 @@ content/
 │   c8-algorithms.js        模块 8 · 数据结构与算法（id 65–74）
 │   c9-systems.js           模块 9 · 系统与底层（id 75–80）
 │   c10-projects.js         模块 10 · 综合项目（id 81–86）
+├─ python/       Python 课程：每个模块一个 .js 文件，10 个文件共 75 关（零基础到精通）
+│   p0-getting-started.js   模块 0 · 起步上路（id 1–8，全配 beginner 拆解卡）
+│   p1-control-flow.js      模块 1 · 流程控制（id 9–16，全配 beginner 拆解卡）
+│   p2-data-structures.js   模块 2 · 核心数据结构（id 17–24，全配 beginner 拆解卡）
+│   p3-functions.js         模块 3 · 函数与作用域（id 25–32，全配 beginner 拆解卡）
+│   p4-files-exceptions.js  模块 4 · 文件、异常与模块工程（id 33–39）
+│   p5-oop.js               模块 5 · 面向对象编程（id 40–47，L40–43 配 beginner 拆解卡）
+│   p6-advanced-python.js   模块 6 · Pythonic 进阶与元编程（id 48–55）
+│   p7-stdlib-concurrency.js 模块 7 · 标准库、算法与并发（id 56–63）
+│   p8-engineering.js       模块 8 · 工程化、测试与性能调优（id 64–69）
+│   p9-projects.js          模块 9 · 综合实战项目（id 70–75）
 └─ cet4/         英语四级：每个模块一个 .js 文件，7 个文件共 62 关
     m0-foundation.js        模块 0 · 地基（id 101–108）
     m1-listening.js         模块 1 · 听力（id 201–212）

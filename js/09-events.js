@@ -33,7 +33,7 @@ function handleClick(e){
  if(a==="copy-solution"){if(!activeLevel)return;if(!isDone(activeLevel)&&!answerUnlocked){openAnswerDialog();return}copyText(activeLevel.solution||"");return}
  if(a==="check-code")checkCode()
  if(a==="check-output"){checkRunOutput();return}
- if(a==="insert-template"){const ta=document.getElementById("codeAnswer");if(!ta)return;if(ta.value.trim()){toast("编辑器已有内容，模板不会覆盖。");ta.focus();return}const template="#include <stdio.h>\n\nint main(void) {\n    \n    return 0;\n}";ta.value=template;ta.dispatchEvent(new Event("input",{bubbles:true}));ta.focus();const caret=template.indexOf("    \n")+4;ta.setSelectionRange(caret,caret);updateEditor();return}
+ if(a==="insert-template"){const ta=document.getElementById("codeAnswer");if(!ta)return;if(ta.value.trim()){toast("编辑器已有内容，模板不会覆盖。");ta.focus();return}const isPy=(activeLevel&&activeLevel.lang==="python")||activeCourse==="python";const template=isPy?'def main():\n    \n\n\nif __name__ == "__main__":\n    main()':"#include <stdio.h>\n\nint main(void) {\n    \n    return 0;\n}";ta.value=template;ta.dispatchEvent(new Event("input",{bubbles:true}));ta.focus();const caret=template.indexOf("    \n")+4;ta.setSelectionRange(caret,caret);updateEditor();return}
  if(a==="make-save-code"){makeSaveCode(false);return}
  if(a==="make-save-link"){makeSaveCode(true);return}
  if(a==="copy-save-code"){var __c1=document.getElementById("saveCodeBox");if(__c1)copyTextSmart(__c1.value||"");return}
@@ -57,7 +57,7 @@ document.addEventListener("keydown",function(e){
  if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();checkCode();return}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();saveEditorValue(input);toast("代码草稿已保存。");return}
  if((e.ctrlKey||e.metaKey)&&e.key==="/"){
-  e.preventDefault();const lineStart=value.lastIndexOf("\n",start-1)+1,nextBreak=value.indexOf("\n",Math.max(start,end-1)),lineEnd=nextBreak<0?value.length:nextBreak,block=value.slice(lineStart,lineEnd),lines=block.split("\n"),allCommented=lines.every(function(line){return !line.trim()||/^\s*\/\//.test(line)}),changed=lines.map(function(line){if(!line.trim())return line;if(allCommented)return line.replace(/^(\s*)\/\/ ?/,"$1");return line.replace(/^(\s*)/,"$1// ")}).join("\n");replaceEditorRange(input,changed,lineStart,lineEnd,lineStart+changed.length);input.setSelectionRange(lineStart,lineStart+changed.length);updateEditor();return;
+  e.preventDefault();const isPy=(activeLevel&&activeLevel.lang==="python")||activeCourse==="python";const lineStart=value.lastIndexOf("\n",start-1)+1,nextBreak=value.indexOf("\n",Math.max(start,end-1)),lineEnd=nextBreak<0?value.length:nextBreak,block=value.slice(lineStart,lineEnd),lines=block.split("\n"),cmtRe=isPy?/^\s*#/:(/^\s*\/\//),unCmtRe=isPy?/^(\s*)# ?/:(/^(\s*)\/\/ ?/),prefix=isPy?"# ":"// ",allCommented=lines.every(function(line){return !line.trim()||cmtRe.test(line)}),changed=lines.map(function(line){if(!line.trim())return line;if(allCommented)return line.replace(unCmtRe,"$1");return line.replace(/^(\s*)/,"$1"+prefix)}).join("\n");replaceEditorRange(input,changed,lineStart,lineEnd,lineStart+changed.length);input.setSelectionRange(lineStart,lineStart+changed.length);updateEditor();return;
  }
  if(e.key==="Tab"){
   e.preventDefault();
@@ -71,8 +71,8 @@ document.addEventListener("keydown",function(e){
   replaceEditorRange(input,changed,lineStart,lineEnd,lineStart+changed.length);input.setSelectionRange(lineStart,lineStart+changed.length);updateEditor();return;
  }
  if(e.key==="Enter"){
-  e.preventDefault();const lineStart=value.lastIndexOf("\n",start-1)+1,prefix=value.slice(lineStart,start),base=(prefix.match(/^[ \t]*/)||[""])[0],inner=/\{\s*$/.test(prefix)?base+"    ":base,after=value.slice(end);
-  if(after.startsWith("}")&&/\{\s*$/.test(prefix)){const insert="\n"+inner+"\n"+base;replaceEditorRange(input,insert,start,end,start+1+inner.length)}
+  e.preventDefault();const isPy=(activeLevel&&activeLevel.lang==="python")||activeCourse==="python";const lineStart=value.lastIndexOf("\n",start-1)+1,prefix=value.slice(lineStart,start),base=(prefix.match(/^[ \t]*/)||[""])[0],opens=isPy?/:\s*(?:#.*)?$/.test(prefix):/\{\s*$/.test(prefix),inner=opens?base+"    ":base,after=value.slice(end);
+  if(!isPy&&after.startsWith("}")&&/\{\s*$/.test(prefix)){const insert="\n"+inner+"\n"+base;replaceEditorRange(input,insert,start,end,start+1+inner.length)}
   else replaceEditorRange(input,"\n"+inner,start,end,start+1+inner.length);
   return;
  }

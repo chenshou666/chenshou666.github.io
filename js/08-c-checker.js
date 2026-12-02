@@ -1,5 +1,5 @@
 /* ============================================================================
- * 08-c-checker.js — C 语言代码检查器：词法/语法分析、结构检查、运行结果比对、通关判定与胜利动画
+ * 08-c-checker.js — C / Python 代码检查器：词法/语法/缩进分析、结构检查、运行结果比对、通关判定与胜利动画
  * 加载顺序 8/12：按编号顺序加载
  * 注意：本站是经典 <script>（非 ES Module），所有 js/ 文件共享同一个全局作用域，
  *       编号即加载顺序；调整顺序或拆合并文件前请先读 docs/ARCHITECTURE.md。
@@ -190,7 +190,429 @@ function challengeResult(ts,source,level){
  const spec=(level&&level.check)||null;
  return runCheckSpec(ts,source,spec);
 }
-function validateChallenge(level,source){if(!source.trim())return{ok:false,message:'请先按本关要求写代码，再检查。'};const p=tokenizeChallengeC(source);if(p.error)return{ok:false,message:'代码还不能检查：'+p.error};const ts=p.tokens,stack=[],pairs={'(':')','{':'}','[':']'};for(const t of ts){if(t.type==="string"||t.type==="char")continue;const v=t.v;if(pairs[v])stack.push({v,at:t.at});else if(v===')'||v==='}'||v===']'){const prev=stack.pop();if(!prev||pairs[prev.v]!==v)return{ok:false,message:'检查未通过：括号或花括号没有按顺序配对。'}}}if(stack.length)return{ok:false,message:'检查未通过：还有未闭合的括号或花括号。'};const st=parseProgram(ts,source);if(!st.ok)return{ok:false,message:'结构检查未通过：'+st.error+'。请用语法完整、可以编译的 C 代码完成本关。'};return challengeResult(ts,source,level)}
+/* ---------- Python 3 轻量词法 / 缩进 / 语法与结构检查器 ---------- */
+const PY_KEYWORDS=new Set(["False","None","True","and","as","assert","async","await","break","class","continue","def","del","elif","else","except","finally","for","from","global","if","import","in","is","lambda","nonlocal","not","or","pass","raise","return","try","while","with","yield"]);
+function pyMaskAndTokenize(rawSource){
+ const src=String(rawSource||"").replace(/\r\n?/g,"\n");
+ const tokens=[],strings=[];
+ const ops=["**=","//=","<<=",">>=","==","!=","<=",">=","**","//","<<",">>","->","+=","-=","*=","/=","%=","&=","|=","^=","@=",":="];
+ const fullWidthMap={"：":":","；":";","，":",","（":"(","）":")","【":"[","】":"]","“":'"',"”":'"',"‘":"'","’":"'"};
+ let clean="",noComments="",i=0,line=1;
+ while(i<src.length){
+  const c=src[i];
+  if(c==="\n"){clean+="\n";noComments+="\n";line++;i++;continue}
+  if(c===" "||c==="\t"){clean+=c;noComments+=c;i++;continue}
+  if(c==="#"){
+   while(i<src.length&&src[i]!=="\n"){clean+=" ";noComments+=" ";i++}
+   continue;
+  }
+  if(Object.prototype.hasOwnProperty.call(fullWidthMap,c)){
+   return {error:"第 "+line+" 行发现中文全角标点「"+c+"」，Python 代码的冒号、括号、逗号、引号请改用英文半角符号「"+fullWidthMap[c]+"」。"};
+  }
+  let pfx="",isStr=false;
+  if(c==='"'||c==="'"){isStr=true}
+  else if(/^[rRbBuUfF]{1,2}["']/.test(src.slice(i,i+3))){
+   const mPfx=src.slice(i,i+3).match(/^([rRbBuUfF]{1,2})["']/);
+   if(mPfx){pfx=mPfx[1];isStr=true}
+  }
+  if(isStr){
+   const startLine=line,startAt=i;
+   const qStart=i+pfx.length,q=src[qStart];
+   const triple=(src[qStart+1]===q&&src[qStart+2]===q);
+   const qLen=triple?3:1;
+   const rawPrefix=src.slice(i,qStart+qLen);
+   clean+=pfx+q;noComments+=rawPrefix;
+   i=qStart+qLen;
+   let val="",closed=false;
+   const isRaw=/r/i.test(pfx);
+   while(i<src.length){
+    if(src[i]==="\\"&&i+1<src.length){
+     const ch1=src[i],ch2=src[i+1];
+     val+=ch1+ch2;
+     noComments+=ch1+ch2;
+     if(ch2==="\n"){clean+=" \n";line++}else{clean+="  "}
+     i+=2;
+     if(isRaw&&ch2===q&&!triple)continue;
+     continue;
+    }
+    if(triple&&src.slice(i,i+3)===q+q+q){
+     noComments+=q+q+q;clean+=q+"    ";i+=3;closed=true;break;
+    }
+    if(!triple&&src[i]===q){
+     noComments+=q;clean+=q;i++;closed=true;break;
+    }
+    if(!triple&&src[i]==="\n"){
+     return {error:"第 "+startLine+" 行的字符串缺少结束引号 "+q+"（多行字符串请用三引号 \"\"\"...\"\"\"）。"};
+    }
+    if(src[i]==="\n"){line++;clean+="\n";noComments+="\n";val+="\n";i++;continue}
+    val+=src[i];clean+=" ";noComments+=src[i];i++;
+   }
+   if(!closed)return {error:"第 "+startLine+" 行的字符串缺少结束引号"+(triple?"（三引号未闭合）":"")+"。"};
+   strings.push({prefix:pfx,quote:triple?q+q+q:q,value:val,line:startLine,at:startAt,end:i});
+   tokens.push({type:"str",v:val,prefix:pfx,line:startLine,at:startAt,end:i});
+   continue;
+  }
+  const idM=src.slice(i).match(/^[A-Za-z_][A-Za-z0-9_]*/);
+  if(idM){
+   const w=idM[0];
+   tokens.push({type:"id",v:w,line:line,at:i,end:i+w.length});
+   clean+=w;noComments+=w;i+=w.length;continue;
+  }
+  const numM=src.slice(i).match(/^(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?\d+)?[jJ]?)/);
+  if(numM){
+   const n=numM[0];
+   tokens.push({type:"num",v:n,line:line,at:i,end:i+n.length});
+   clean+=n;noComments+=n;i+=n.length;continue;
+  }
+  const op=ops.find(function(x){return src.slice(i,i+x.length)===x});
+  if(op){
+   tokens.push({type:"p",v:op,line:line,at:i,end:i+op.length});
+   clean+=op;noComments+=op;i+=op.length;continue;
+  }
+  if("()[]{}:,.;@+-*/%&|^~<>!=\\?".indexOf(c)>=0){
+   tokens.push({type:"p",v:c,line:line,at:i,end:i+1});
+   clean+=c;noComments+=c;i++;continue;
+  }
+  if(c.charCodeAt(0)>127){
+   return {error:"第 "+line+" 行在字符串或注释之外发现了非 ASCII 字符「"+c+"」，若是文字内容请用引号包起来。"};
+  }
+  return {error:"第 "+line+" 行发现无法识别的字符「"+c+"」。"};
+ }
+ return {error:null,src:src,clean:clean,noComments:noComments,tokens:tokens,strings:strings};
+}
+function pyFindTopColon(str){
+ let d=0;
+ for(let i=0;i<str.length;i++){
+  const ch=str[i];
+  if(ch==="("||ch==="["||ch==="{")d++;
+  else if(ch===")"||ch==="]"||ch==="}")d=Math.max(0,d-1);
+  else if(ch===":"&&d===0){
+   if(str[i+1]==="="){i++;continue}
+   return i;
+  }
+ }
+ return -1;
+}
+function pyHasTopSingleEq(str){
+ let d=0;
+ for(let i=0;i<str.length;i++){
+  const ch=str[i];
+  if(ch==="("||ch==="["||ch==="{")d++;
+  else if(ch===")"||ch==="]"||ch==="}")d=Math.max(0,d-1);
+  else if(ch==="="&&d===0){
+   const prev=str[i-1]||"",next=str[i+1]||"";
+   if(next==="="){i++;continue}
+   if(prev==="="||prev==="!"||prev==="<"||prev===">"||prev===":")continue;
+   return true;
+  }
+ }
+ return false;
+}
+function parsePythonProgram(py){
+ const stack=[],pairs={"(":")","[":"]","{":"}"};
+ for(let k=0;k<py.tokens.length;k++){
+  const t=py.tokens[k];
+  if(t.type==="str")continue;
+  if(pairs[t.v])stack.push({v:t.v,line:t.line});
+  else if(t.v===")"||t.v==="]"||t.v==="}"){
+   const prev=stack.pop();
+   if(!prev||pairs[prev.v]!==t.v)return {ok:false,error:"第 "+t.line+" 行：括号「"+t.v+"」没有正确配对。"};
+  }
+ }
+ if(stack.length)return {ok:false,error:"第 "+stack[stack.length-1].line+" 行：括号「"+stack[stack.length-1].v+"」没有闭合。"};
+ const cleanLines=py.clean.split("\n"),rawLines=py.noComments.split("\n");
+ const logical=[];
+ let bufClean="",bufRaw="",startLine=0,startIndentStr="",depth=0,inCont=false;
+ function countDepthDelta(s){
+  let d=0;
+  for(let j=0;j<s.length;j++){
+   const ch=s[j];
+   if(ch==="("||ch==="["||ch==="{")d++;
+   else if(ch===")"||ch==="]"||ch==="}")d--;
+  }
+  return d;
+ }
+ for(let idx=0;idx<cleanLines.length;idx++){
+  const cl=cleanLines[idx],rl=rawLines[idx];
+  const isFirst=(!inCont&&depth===0);
+  if(isFirst&&!cl.trim())continue;
+  if(isFirst){
+   startLine=idx+1;
+   startIndentStr=(cl.match(/^[ \t]*/)||[""])[0];
+   bufClean=cl.trim();
+   bufRaw=rl.trim();
+  }else{
+   bufClean+=" "+cl.trim();
+   bufRaw+=" "+rl.trim();
+  }
+  depth+=countDepthDelta(cl);
+  const trailingSlash=/\\\s*$/.test(cl);
+  if(trailingSlash){bufClean=bufClean.replace(/\\\s*$/,"");bufRaw=bufRaw.replace(/\\\s*$/,"");inCont=true}
+  else{inCont=false}
+  if(depth<=0&&!inCont){
+   depth=0;
+   logical.push({lineNo:startLine,indentStr:startIndentStr,code:bufClean.trim(),rawCode:bufRaw.trim()});
+   bufClean="";bufRaw="";
+  }
+ }
+ if(!logical.length)return {ok:false,error:"代码里只有注释或空行，请写出可执行的 Python 语句。"};
+ let seenTab=false,seenSpace=false;
+ const indentStack=[0];
+ let expectIndent=false,prevLineNo=1;
+ for(let m=0;m<logical.length;m++){
+  const item=logical[m],ws=item.indentStr,code=item.code;
+  const hasTab=ws.indexOf("\t")>=0,hasSpace=ws.indexOf(" ")>=0;
+  if(hasTab&&hasSpace)return {ok:false,error:"第 "+item.lineNo+" 行混用了 Tab 和空格缩进（TabError），请统一用 4 个空格。"};
+  if(hasTab)seenTab=true;
+  if(hasSpace)seenSpace=true;
+  if(seenTab&&seenSpace)return {ok:false,error:"第 "+item.lineNo+" 行：文件内混用了 Tab 和空格缩进（TabError），请统一用 4 个空格。"};
+  const indent=hasTab?ws.length*4:ws.length;
+  item.indent=indent;
+  const top=indentStack[indentStack.length-1];
+  if(expectIndent){
+   if(indent<=top)return {ok:false,error:"第 "+item.lineNo+" 行缺少缩进：第 "+prevLineNo+" 行以冒号 : 开头了新代码块，下一行必须向右缩进。"};
+   indentStack.push(indent);
+  }else{
+   if(indent>top)return {ok:false,error:"第 "+item.lineNo+" 行出现了意外的缩进（IndentationError），上一行并未开启新的代码块。"};
+   while(indent<indentStack[indentStack.length-1])indentStack.pop();
+   if(indent!==indentStack[indentStack.length-1])return {ok:false,error:"第 "+item.lineNo+" 行的缩进没有对齐到任何外层代码块（IndentationError）。"};
+  }
+  expectIndent=false;
+  prevLineNo=item.lineNo;
+  if(/^else\s+if\b/.test(code))return {ok:false,error:"第 "+item.lineNo+" 行：Python 请使用 elif 而不是 else if。"};
+  if(/^(?:async\s+)?(?:def|class|if|elif|else|for|while|try|except|finally|with)\b.*\{\s*$/.test(code))return {ok:false,error:"第 "+item.lineNo+" 行：Python 用冒号 : 和缩进划分代码块，不要写花括号 { }。"};
+  if(/^print\s+(?:[rRbBuUfF]{0,2})["']/.test(code))return {ok:false,error:"第 "+item.lineNo+" 行：Python 3 中 print 是函数，必须加括号写成 print(...)。"};
+  const hdrM=code.match(/^(?:async\s+)?(def|class|if|elif|else|for|while|try|except|finally|with)\b/);
+  const matchCaseM=(!hdrM&&/^(match|case)\s+(?![=.])/.test(code)&&pyFindTopColon(code)>=0)?code.match(/^(match|case)\b/):null;
+  const kw=hdrM?hdrM[1]:(matchCaseM?matchCaseM[1]:null);
+  if(kw){
+   const colonAt=pyFindTopColon(code);
+   if(colonAt<0)return {ok:false,error:"第 "+item.lineNo+" 行："+kw+" 语句末尾缺少英文冒号 : 。"};
+   const head=code.slice(0,colonAt).trim(),tail=code.slice(colonAt+1).trim();
+   if((kw==="if"||kw==="elif"||kw==="while")&&pyHasTopSingleEq(head.replace(/^(?:if|elif|while)\b/,""))){
+    return {ok:false,error:"第 "+item.lineNo+" 行：条件判断里不能用单个 =（那是赋值），判断相等请用 == 。"};
+   }
+   if(kw==="def"&&!/^(?:async\s+)?def\s+[A-Za-z_]\w*\s*\(/.test(head)){
+    return {ok:false,error:"第 "+item.lineNo+" 行：def 函数定义格式有误，应形如 def 函数名(参数): 。"};
+   }
+   if(kw==="class"&&!/^class\s+[A-Za-z_]\w*/.test(head)){
+    return {ok:false,error:"第 "+item.lineNo+" 行：class 类定义格式有误，应形如 class 类名: 。"};
+   }
+   if(!tail)expectIndent=true;
+  }
+ }
+ if(expectIndent)return {ok:false,error:"第 "+prevLineNo+" 行的冒号 : 后面缺少缩进的代码块（如果暂时留空可写 pass）。"};
+ return {ok:true,lines:logical};
+}
+function pyIdent(clean,name){
+ return new RegExp("(^|[^A-Za-z0-9_])"+name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([^A-Za-z0-9_]|$)").test(clean);
+}
+function pyCalls(py,name){
+ const ts=py.tokens,r=[];
+ const isMethod=name.charAt(0)===".";
+ const parts=isMethod?[name.slice(1)]:name.split(".");
+ for(let i=0;i<ts.length-1;i++){
+  let matchEnd=-1;
+  if(isMethod){
+   if(i>0&&ts[i-1].v==="."&&ts[i].type==="id"&&ts[i].v===parts[0]&&ts[i+1]&&ts[i+1].v==="(")matchEnd=i+1;
+  }else if(parts.length>1){
+   let ok=true,idx=i;
+   for(let p=0;p<parts.length;p++){
+    if(idx>=ts.length||ts[idx].type!=="id"||ts[idx].v!==parts[p]){ok=false;break}
+    if(p<parts.length-1){if(!ts[idx+1]||ts[idx+1].v!=="."){ok=false;break}idx+=2}else idx++;
+   }
+   if(ok&&ts[idx]&&ts[idx].v==="(")matchEnd=idx;
+  }else{
+   if(ts[i].type==="id"&&ts[i].v===parts[0]&&ts[i+1]&&ts[i+1].v==="("){
+    const prev=i>0?ts[i-1].v:"";
+    if(prev==="def"||prev==="class")continue;
+    matchEnd=i+1;
+   }
+  }
+  if(matchEnd<0)continue;
+  let d=0,endIdx=-1;
+  for(let j=matchEnd;j<ts.length;j++){
+   if(ts[j].type==="str")continue;
+   if(ts[j].v==="(")d++;
+   else if(ts[j].v===")"&&--d===0){endIdx=j;break}
+  }
+  if(endIdx<0)continue;
+  const argStart=ts[matchEnd].at+1,argEnd=ts[endIdx].at;
+  r.push({rawArgs:py.noComments.slice(argStart,argEnd),tokens:ts.slice(matchEnd+1,endIdx),at:i,end:endIdx});
+ }
+ return r;
+}
+function pyFuncBody(lines,fnName){
+ const re=new RegExp("^(?:async\\s+)?def\\s+"+fnName.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\s*\\(");
+ for(let i=0;i<lines.length;i++){
+  if(!re.test(lines[i].code))continue;
+  const baseIndent=lines[i].indent;
+  const cAt=pyFindTopColon(lines[i].code);
+  const inlineTail=cAt>=0?lines[i].code.slice(cAt+1).trim():"";
+  if(inlineTail)return inlineTail;
+  const body=[];
+  for(let j=i+1;j<lines.length;j++){
+   if(lines[j].indent<=baseIndent)break;
+   body.push(lines[j].code);
+  }
+  return body.join("\n");
+ }
+ return null;
+}
+function runPyCheckSpec(py,parsed,source,spec){
+ const bad=function(m){return {ok:false,message:"检查未通过："+(m||(spec&&spec.message)||"还没有达到本关的要求，再对照示例改一改。")}};
+ const yes=function(m){return {ok:true,message:"结构检查通过："+(m||(spec&&spec.ok)||"本关的 Python 代码要求都已满足。")}};
+ if(!spec)return yes("本关没有额外的结构要求，请在本机运行确认输出正确。");
+ const clean=py.clean,noComments=py.noComments,lines=parsed.lines;
+ if(spec.imports){
+  const list=Array.isArray(spec.imports)?spec.imports:[spec.imports];
+  for(let i=0;i<list.length;i++){
+   const mod=list[i],escMod=mod.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+   const reImp=new RegExp("^\\s*(?:import\\s+[^\\n]*\\b"+escMod+"\\b|from\\s+"+escMod+"(?:\\.[A-Za-z0-9_]+)?\\s+import\\b|from\\s+[A-Za-z0-9_.]+\\s+import\\s+[^\\n]*\\b"+escMod+"\\b)","m");
+   if(!reImp.test(clean))return bad("需要导入模块 "+mod+"（如 import "+mod+" 或 from "+mod+" import ...）。");
+  }
+ }
+ if(spec.forbid){
+  for(let i=0;i<spec.forbid.length;i++){
+   const f=spec.forbid[i];
+   if(pyIdent(clean,f))return bad("本关请不要使用 "+f+" 。");
+  }
+ }
+ if(spec.forbidPattern){
+  for(let i=0;i<spec.forbidPattern.length;i++){
+   const fp=spec.forbidPattern[i];
+   if(new RegExp(fp[0],"m").test(clean))return bad(fp[1]||"代码里包含本关禁止的写法。");
+  }
+ }
+ if(spec.calls){
+  for(let i=0;i<spec.calls.length;i++){
+   const c=spec.calls[i],name=Array.isArray(c)?c[0]:c,needle=Array.isArray(c)?c[1]:null;
+   const list=pyCalls(py,name);
+   if(!list.length)return bad("需要在代码里调用 "+name+"()。");
+   if(needle&&!list.some(function(x){return x.rawArgs.indexOf(needle)>=0})){
+    return bad(name+"() 的参数还不符合要求，本关需要包含 "+needle+" 。");
+   }
+  }
+ }
+ if(spec.callCounts){
+  for(let i=0;i<spec.callCounts.length;i++){
+   const cc=spec.callCounts[i],n=pyCalls(py,cc[0]).length;
+   if(cc[1]&&n<cc[1])return bad(cc[0]+"() 至少需要调用 "+cc[1]+" 次。");
+   if(cc[2]&&n>cc[2])return bad(cc[0]+"() 不要超过 "+cc[2]+" 次。");
+  }
+ }
+ if(spec.patterns){
+  for(let i=0;i<spec.patterns.length;i++){
+   const pt=spec.patterns[i];
+   if(!new RegExp(pt[0],"m").test(clean))return bad(pt[1]||spec.message||"还缺少本关要求的关键语法结构。");
+  }
+ }
+ if(spec.patternsRaw){
+  for(let i=0;i<spec.patternsRaw.length;i++){
+   const pt=spec.patternsRaw[i];
+   if(!new RegExp(pt[0],"m").test(noComments))return bad(pt[1]||spec.message||"还缺少本关要求的字面量或格式写法。");
+  }
+ }
+ const req=spec.require||{};
+ if(req.if&&!/\bif\b/.test(clean))return bad("需要用到 if 条件判断。");
+ if(req.elif&&!/\belif\b/.test(clean))return bad("需要用到 elif 多分支判断。");
+ if(req.else&&!/\belse\b/.test(clean))return bad("需要用到 else 分支。");
+ if(req.match&&(!/^\s*match\b/m.test(clean)||!/^\s*case\b/m.test(clean)))return bad("需要用到 match / case 模式匹配。");
+ if(req.for&&!/\bfor\b/.test(clean))return bad("需要用到 for 循环。");
+ if(req.while&&!/\bwhile\b/.test(clean))return bad("需要用到 while 循环。");
+ if(req.loop&&!/\b(?:for|while)\b/.test(clean))return bad("需要用到循环（for 或 while）。");
+ if(req.break&&!/\bbreak\b/.test(clean))return bad("需要用到 break 跳出循环。");
+ if(req.continue&&!/\bcontinue\b/.test(clean))return bad("需要用到 continue 跳过本轮。");
+ if(req.def&&!/^\s*(?:async\s+)?def\s+[A-Za-z_]\w*\s*\(/m.test(clean))return bad("需要用 def 定义函数。");
+ if(req.return&&!/\breturn\b/.test(clean))return bad("函数需要用 return 返回结果。");
+ if(req.funcs){
+  for(let i=0;i<req.funcs.length;i++){
+   const fn=req.funcs[i],ef=fn.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+   if(!new RegExp("^\\s*(?:async\\s+)?def\\s+"+ef+"\\s*\\(","m").test(clean))return bad("需要自己定义一个 "+fn+"() 函数。");
+  }
+ }
+ if(req.class){
+  if(req.class===true){if(!/^\s*class\s+[A-Za-z_]\w*/m.test(clean))return bad("需要用 class 定义类。")}
+  else{
+   const clsList=Array.isArray(req.class)?req.class:[req.class];
+   for(let i=0;i<clsList.length;i++){
+    const cn=clsList[i],ec=cn.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+    if(!new RegExp("^\\s*class\\s+"+ec+"\\b","m").test(clean))return bad("需要定义类 class "+cn+" 。");
+   }
+  }
+ }
+ if(req.methods){
+  for(let i=0;i<req.methods.length;i++){
+   const mn=req.methods[i],em=mn.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+   if(!new RegExp("^[ \\t]+(?:async\\s+)?def\\s+"+em+"\\s*\\(","m").test(clean))return bad("需要在类里定义方法 "+mn+"() 。");
+  }
+ }
+ if(req.inheritance){
+  if(req.inheritance===true){if(!/^\s*class\s+[A-Za-z_]\w*\s*\(\s*[A-Za-z_]\w*/m.test(clean))return bad("需要用 class 子类(父类): 定义继承关系。")}
+  else if(Array.isArray(req.inheritance)){
+   const ch=req.inheritance[0].replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),pa=req.inheritance[1].replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+   if(!new RegExp("^\\s*class\\s+"+ch+"\\s*\\([^)]*\\b"+pa+"\\b","m").test(clean))return bad("需要让 "+req.inheritance[0]+" 继承自 "+req.inheritance[1]+" 。");
+  }
+ }
+ if(req.list&&!(/\[[^\]]*\]/.test(clean)||/\blist\s*\(/.test(clean)))return bad("需要用到列表 list（如 [...] 或 list(...)）。");
+ if(req.dict&&!(/\{[^{}]*:[^{}]*\}/.test(clean)||/\{\s*\}/.test(clean)||/\bdict\s*\(/.test(clean)))return bad("需要用到字典 dict（如 {...} 或 dict(...)）。");
+ if(req.set&&!(/\bset\s*\(/.test(clean)||/\{[^:{}\n]+\}/.test(clean)))return bad("需要用到集合 set（如 set(...) 或 {...}）。");
+ if(req.tuple&&!(/\btuple\s*\(/.test(clean)||/\([^()\n]*,[^()\n]*\)/.test(clean)||/\breturn\s+[^,\n]+,/.test(clean)))return bad("需要用到元组 tuple 或多值解包。");
+ if(req.comprehension&&!/[\[\{\(][^\]\}\)]*\bfor\b[^\]\}\)]*\bin\b[^\]\}\)]*[\]\}\)]/.test(clean))return bad("需要用到推导式或生成器表达式（... for ... in ...）。");
+ if(req.lambda&&!/\blambda\b/.test(clean))return bad("需要用到 lambda 匿名函数。");
+ if(req.yield&&!/\byield\b/.test(clean))return bad("需要用到 yield 生成器。");
+ if(req.decorator){
+  if(req.decorator===true){if(!/^\s*@[A-Za-z_][\w.]*/m.test(clean))return bad("需要用到 @ 装饰器语法。")}
+  else{
+   const decList=Array.isArray(req.decorator)?req.decorator:[req.decorator];
+   for(let i=0;i<decList.length;i++){
+    const dn=decList[i].replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+    if(!new RegExp("^\\s*@"+dn+"\\b","m").test(clean))return bad("需要用到 @"+decList[i]+" 装饰器。");
+   }
+  }
+ }
+ if(req.with&&!/\bwith\b/.test(clean))return bad("需要用到 with 上下文管理器。");
+ if(req.try&&!/\btry\s*:/.test(clean))return bad("需要用到 try: 捕获异常。");
+ if(req.except&&!/\bexcept\b/.test(clean))return bad("需要用到 except 处理异常。");
+ if(req.finally&&!/\bfinally\s*:/.test(clean))return bad("需要用到 finally: 收尾块。");
+ if(req.raise&&!/\braise\b/.test(clean))return bad("需要用到 raise 主动抛出异常。");
+ if(req.async&&!/\basync\s+(?:def|for|with)\b/.test(clean))return bad("需要用到 async 定义协程或异步结构。");
+ if(req.await&&!/\bawait\b/.test(clean))return bad("需要用到 await 等待异步操作。");
+ if(req.fstring&&!py.strings.some(function(s){return /f/i.test(s.prefix)&&/\{[^{}]+\}/.test(s.value)}))return bad("需要用到 f-string（如 f\"结果：{x}\"）。");
+ if(req.slice&&!/\[\s*[^\]\n:]*:[^\]\n]*\]/.test(clean))return bad("需要用到切片语法（如 seq[start:end] 或 seq[::-1]）。");
+ if(req.typeHint&&!(/\bdef\s+\w+\s*\([^)]*:\s*[A-Za-z_]/.test(clean)||/\)\s*->\s*[A-Za-z_]/.test(clean)))return bad("需要添加类型注解（如 def f(x: int) -> int:）。");
+ if(req.mainGuard&&!/if\s+__name__\s*==\s*["']__main__["']\s*:/.test(noComments))return bad("需要加上入口守卫 if __name__ == \"__main__\": 。");
+ if(req.recursion){
+  const fnNames=(req.recursion===true)?null:(Array.isArray(req.recursion)?req.recursion:[req.recursion]);
+  if(fnNames){
+   const allRec=fnNames.every(function(fn){
+    const b=pyFuncBody(lines,fn);
+    return !!(b&&new RegExp("\\b"+fn.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\s*\\(").test(b));
+   });
+   if(!allRec)return bad("需要用真正的递归实现（在 "+fnNames.join(" / ")+" 函数体内部调用自己）。");
+  }else{
+   let foundRec=false;
+   for(let i=0;i<lines.length;i++){
+    const m=lines[i].code.match(/^(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/);
+    if(!m)continue;
+    const b=pyFuncBody(lines,m[1]);
+    if(b&&new RegExp("\\b"+m[1]+"\\s*\\(").test(b)){foundRec=true;break}
+   }
+   if(!foundRec)return bad("需要用递归实现（函数体内部调用自己）。");
+  }
+ }
+ if(spec.minLines&&lines.length<spec.minLines)return bad("代码还不够完整，本关至少需要 "+spec.minLines+" 行有效语句。");
+ return yes();
+}
+function validatePythonChallenge(level,source){
+ if(!String(source||"").trim())return {ok:false,message:"请先按本关要求写 Python 代码，再检查。"};
+ const py=pyMaskAndTokenize(source);
+ if(py.error)return {ok:false,message:"代码还不能检查："+py.error};
+ const parsed=parsePythonProgram(py);
+ if(!parsed.ok)return {ok:false,message:"语法/缩进检查未通过："+parsed.error};
+ return runPyCheckSpec(py,parsed,source,(level&&level.check)||null);
+}
+function validateChallenge(level,source){if(level&&(level.lang==="python"||level.course==="python"))return validatePythonChallenge(level,source);if(!source.trim())return{ok:false,message:'请先按本关要求写代码，再检查。'};const p=tokenizeChallengeC(source);if(p.error)return{ok:false,message:'代码还不能检查：'+p.error};const ts=p.tokens,stack=[],pairs={'(':')','{':'}','[':']'};for(const t of ts){if(t.type==="string"||t.type==="char")continue;const v=t.v;if(pairs[v])stack.push({v,at:t.at});else if(v===')'||v==='}'||v===']'){const prev=stack.pop();if(!prev||pairs[prev.v]!==v)return{ok:false,message:'检查未通过：括号或花括号没有按顺序配对。'}}}if(stack.length)return{ok:false,message:'检查未通过：还有未闭合的括号或花括号。'};const st=parseProgram(ts,source);if(!st.ok)return{ok:false,message:'结构检查未通过：'+st.error+'。请用语法完整、可以编译的 C 代码完成本关。'};return challengeResult(ts,source,level)}
 function playVictoryAnimation(level){
  const existing=document.querySelector(".victory-overlay");if(existing)existing.remove();
  const pieces=[[-145,-112,-35,0,"#6f91ee"],[-116,-150,48,35,"#ffd36b"],[-82,-128,125,70,"#59c99c"],[-42,-166,-20,15,"#a888f3"],[-4,-142,76,85,"#83b9ff"],[38,-161,-58,45,"#ffd36b"],[79,-129,38,110,"#59c99c"],[121,-151,148,25,"#7794f0"],[150,-94,-76,70,"#b58af4"],[-157,34,52,100,"#59c99c"],[-113,87,-42,40,"#ffd36b"],[-73,121,98,130,"#7794f0"],[-28,148,-95,55,"#80b9ff"],[26,132,44,120,"#59c99c"],[72,104,-30,20,"#ffd36b"],[118,70,115,95,"#a888f3"],[157,22,-55,60,"#83b9ff"]];

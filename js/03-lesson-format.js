@@ -6,14 +6,33 @@
  * ========================================================================== */
 /* ==== 知识点重点标记 ==== */
 var LESSON_CODE_RE=/#include\s*&lt;[^&]{1,40}&gt;|#define\b|-std=c\d+|\b(?:printf|scanf|fprintf|fscanf|fgets|fputs|fopen|fclose|getchar|putchar|malloc|calloc|realloc|free|sizeof|typedef|struct|union|enum|return|while|for|switch|break|continue|goto|strlen|strcpy|strcat|strcmp|memcpy|qsort)\b|\b(?:stdio|stdbool|stdint|stdlib|string|math|ctype|time)\.h\b|\b(?:int|char|float|double|long|short|void|bool|size_t|FILE|NULL|unsigned|signed|const|static|extern|volatile|int32_t|uint8_t)\b|\b(?:main|argc|argv)\b|\b(?:gcc|F11|F9|Dev-C\+\+)\b|%(?:d|s|f|lf|ld|c|u|x|p|zu)|\b[A-Za-z0-9_]+\.(?:c|h|exe)\b|\b0x[0-9a-fA-F]+\b|\\n/g;
+var LESSON_PY_CODE_RE=/@[A-Za-z_][\w.]*|\b__[a-z]+__\b|\b(?:print|input|len|range|enumerate|zip|map|filter|sorted|reversed|sum|min|max|abs|round|open|isinstance|issubclass|super|id|type|dir|getattr|setattr|hasattr|iter|next|callable|any|all|repr|chr|ord)\b|\b(?:def|class|return|yield|lambda|import|from|elif|else|while|for|break|continue|pass|with|try|except|finally|raise|async|await|nonlocal|global|match|case|assert|del)\b|\b(?:int|float|str|bool|list|dict|tuple|set|bytes|None|True|False|self|cls|Exception|ValueError|TypeError|KeyError|IndexError|ZeroDivisionError|FileNotFoundError|StopIteration|Path|Counter|defaultdict|deque|OrderedDict|dataclass|Enum|Protocol|ABC|Semaphore|ThreadPoolExecutor|ProcessPoolExecutor)\b|\b(?:python3?|pip|venv|pytest|unittest|asyncio|functools|itertools|collections|pathlib|dataclasses|logging|json|csv|re|heapq|bisect|datetime|threading|multiprocessing|cProfile|argparse|contextlib|copy|typing)\b|\b[A-Za-z0-9_]+\.(?:py|json|csv|txt|toml|log)\b|\b0[xXbBoO][0-9a-fA-F_]+\b|\\n/g;
+function highlightLessonCode(html,re){
+ return html.split(/(<[^>]+>)/g).map(function(part){
+  if(!part||part.charAt(0)==="<")return part;
+  return part.replace(re,function(m){return '<code class="kp-code">'+m+'</code>'});
+ }).join("");
+}
 function fmtLesson(raw){
  if(raw===undefined||raw===null)return "";
+ var isPy=(typeof activeCourse!=="undefined"&&activeCourse==="python");
  var out=esc(String(raw));
- out=out.replace(/\*\*([^*\n]{1,60})\*\*/g,'<mark class="kp-strong">$1</mark>');
- out=out.replace(/==([^=\n]{1,60})==/g,'<mark class="kp-hl">$1</mark>');
- out=out.replace(/!!([^!\n]{1,60})!!/g,'<span class="kp-warn">$1</span>');
+ var ticks=[];
+ if(isPy){
+  out=out.replace(/`([^`\n]{1,180})`/g,function(_,code){
+   var id=ticks.length;
+   ticks.push('<code class="kp-code">'+code+'</code>');
+   return "\u0001"+id+"\u0002";
+  });
+ }
+ out=out.replace(/\*\*([^*\n]{1,80})\*\*/g,'<mark class="kp-strong">$1</mark>');
+ out=out.replace(/==([^=\n]{1,80})==/g,'<mark class="kp-hl">$1</mark>');
+ out=out.replace(/!!([^!\n]{1,80})!!/g,'<span class="kp-warn">$1</span>');
  out=out.replace(/「([^」\n]{1,50})」/g,'<span class="kp-term">「$1」</span>');
- out=out.replace(LESSON_CODE_RE,function(m){return '<code class="kp-code">'+m+'</code>'});
+ out=highlightLessonCode(out,isPy?LESSON_PY_CODE_RE:LESSON_CODE_RE);
+ if(isPy&&ticks.length){
+  out=out.replace(/\u0001(\d+)\u0002/g,function(_,idx){return ticks[Number(idx)]||""});
+ }
  return out.split("\n").map(function(line){
   var plain=line.replace(/<[^>]*>/g,"");
   if(/^\s*(注意|易错|常见错误|坑|不要|必须|一定要|记住|核心|关键|重点)/.test(plain))return '<span class="kp-warn-line">'+line+'</span>';
@@ -22,10 +41,22 @@ function fmtLesson(raw){
 }
 function fmtInline(raw){
  if(raw===undefined||raw===null)return "";
+ var isPy=(typeof activeCourse!=="undefined"&&activeCourse==="python");
  var out=esc(String(raw));
- out=out.replace(/\*\*([^*\n]{1,60})\*\*/g,'<mark class="kp-strong">$1</mark>');
+ var ticks=[];
+ if(isPy){
+  out=out.replace(/`([^`\n]{1,180})`/g,function(_,code){
+   var id=ticks.length;
+   ticks.push('<code class="kp-code">'+code+'</code>');
+   return "\u0001"+id+"\u0002";
+  });
+ }
+ out=out.replace(/\*\*([^*\n]{1,80})\*\*/g,'<mark class="kp-strong">$1</mark>');
  out=out.replace(/「([^」\n]{1,50})」/g,'<span class="kp-term">「$1」</span>');
- out=out.replace(LESSON_CODE_RE,function(m){return '<code class="kp-code">'+m+'</code>'});
+ out=highlightLessonCode(out,isPy?LESSON_PY_CODE_RE:LESSON_CODE_RE);
+ if(isPy&&ticks.length){
+  out=out.replace(/\u0001(\d+)\u0002/g,function(_,idx){return ticks[Number(idx)]||""});
+ }
  return out;
 }
 

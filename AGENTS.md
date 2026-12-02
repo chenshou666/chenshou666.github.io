@@ -7,7 +7,7 @@
 
 ## 项目是什么
 
-这是一个「尘狩」的**纯静态个人作品网站**：外层是作品集（首页 / 作品详情 / 关于作者），目前收录四个作品——核心作品 **学习工具**（闯关式学习站：C 语言 86 关 + 英语四级 62 关，进度只存浏览器）、**代码影院**（4 部 WebGL/GLSL 实时生成影像 + 统一播放器）、**游戏**（火柴人训练营 Canvas 2D 横屏格斗）、**MBTI 人格光谱测试**（五幕情境剧场测评 + 16 型百科 + 双人契合度 + 高清海报导出）。
+这是一个「尘狩」的**纯静态个人作品网站**：外层是作品集（首页 / 作品详情 / 关于作者），目前收录四个作品——核心作品 **学习工具**（闯关式学习站：C 语言 86 关 + Python 75 关 + 英语四级 62 关，共 223 关，进度只存浏览器）、**代码影院**（4 部 WebGL/GLSL 实时生成影像 + 统一播放器）、**游戏**（火柴人训练营 Canvas 2D 横屏格斗）、**MBTI 人格光谱测试**（五幕情境剧场测评 + 16 型百科 + 双人契合度 + 高清海报导出）。
 主站技术栈是 vanilla HTML/CSS/JS——**没有构建步骤、没有依赖、没有后端**。
 仓库根目录就是 GitHub Pages 发布根目录（线上 https://chenshou666.github.io/ ，仓库 `chenshou666/chenshou666.github.io`，`main` 分支）。
 
@@ -20,7 +20,7 @@
 5. **只有一个 UI**：iOS 液态玻璃界面。旧星空宇宙、双 UI 门户、FPS 浮层、旧版 `11-appearance` 天空面板已**整体删除**，不要再加回第二套界面或“切换 UI”按钮。（现存的顶栏「⚙ 外观」面板由 `js/14-liquid-glass.js` 提供，只调节当前液态玻璃材质、极光背景与开屏动画模式。）
 6. **保持加载顺序**：CSS 为 `css/08-liquid-glass.css → css/09-splash.css → css/10-ui.css`（10 必须最后）；JS 为 `js/01 … js/10 → js/14-liquid-glass.js → js/15-ui-motion.js`。
 7. **js/ 是经典脚本，共享一个全局作用域**：不要转成 ES Module。顶层 `const/let` 跨文件重名会直接 SyntaxError（整页白屏）；同名 `function` 允许（后定义的覆盖前面的）。新增顶层符号前先全仓搜重名。
-8. **学习进度只写 localStorage**，键名固定：`cquest.master.v1`、`cquest.cet4.v1`、`cquest.course.v1`、`cquest.appearance.v1`、`codesword.reset.password.v1`、`cquest.project.v1`、`codesword.theme.v1`。不新增后端/请求/cookie/IndexedDB 存进度，也不要随意新增顶级 localStorage 键（外观与开屏设置统一复用 `cquest.appearance.v1`）。
+8. **学习进度只写 localStorage**，键名固定：`cquest.master.v1`、`cquest.python.v1`、`cquest.cet4.v1`、`cquest.course.v1`、`cquest.appearance.v1`、`codesword.reset.password.v1`、`cquest.project.v1`、`codesword.theme.v1`。不新增后端/请求/cookie/IndexedDB 存进度，也不要随意新增顶级 localStorage 键（外观与开屏设置统一复用 `cquest.appearance.v1`）。
 9. **`index.html` 是唯一主站页面**：只作为资源引用 + 静态页面壳；不要往里塞大段内联 CSS/JS。
 10. **不动 LICENSE 与版权/免责声明文案**（除非任务明确要求）。
 11. **改完必须验证**（见“验证”一节）：零 console 报错、零 404、作品集与学习站全页面可用、手机宽度不重叠。
@@ -32,6 +32,7 @@ index.html             唯一主站页面：CSS/JS 引用顺序 + 静态 DOM（�
 css/                   3 个样式文件，08 材质 → 09 开屏动画 → 10 界面层（10 必须最后）
 js/                    12 个应用脚本，编号即依赖顺序（共享全局作用域）
 content/c/*.js         C 课程数据（11 模块 86 关；只放数据）
+content/python/*.js    Python 课程数据（10 模块 75 关，零基础到精通；只放数据）
 content/cet4/*.js      四级课程数据（7 模块 62 关；脚本加载顺序 = 路线顺序）
 works/                 独立作品：代码影院 4 部 + player.html 播放器 + stickman-training/ 小游戏 + mbti-test/ MBTI 人格测试
 assets/                图标（favicon.svg / ht-lab.ico）+ audio/cet4（46 个 mp3 + 作者维护元数据 JSON）
@@ -66,7 +67,7 @@ AGENTS.md / README.md  维护须知 / 使用者说明
 
 ## 加载顺序（最容易改坏的地方）
 
-- `index.html` 里顺序固定：**3 个 CSS（08 → 09 → 10）→ content/c 11 个 → content/cet4 7 个 → js/01..10 + js/14 + js/15**。
+- `index.html` 里顺序固定：**3 个 CSS（08 → 09 → 10）→ content/c 11 个 → content/python 10 个 → content/cet4 7 个 → js/01..10 + js/14 + js/15**。
 - `content/` 数据必须先于 `js/`；`js/09-events.js` 末尾的首次 `render()` 是首屏渲染，不要删/挪，否则首屏空白。
 - `js/10-splash.js` 依赖 `#splash-screen` 并提供 `window.HTSplash`；`js/14-liquid-glass.js` 负责打 `.liquid-glass` 标记、外观面板与涟漪，必须在业务与开屏脚本之后；`js/15-ui-motion.js` 包装 `window.render`，必须最后。
 - 四级模块的 `<script>` 顺序 = 课程路线顺序，**不是**文件名/id 顺序（`m0→m1→m3→m4→m5→m2→m6`）。

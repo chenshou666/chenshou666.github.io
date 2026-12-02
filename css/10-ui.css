@@ -866,7 +866,10 @@ body::before {
   align-items: start;
 }
 .lesson-main {
-  display: grid; gap: 16px; min-width: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0;
+}
+.lesson-main > * {
+  min-width: 0;
 }
 .lesson-title-row {
   display: flex;
@@ -924,7 +927,7 @@ body::before {
 }
 /* 知识点高亮 */
 .kp-strong {
-  color: #fff; font-weight: 800;
+  background: transparent; color: #fff; font-weight: 800;
 }
 .kp-hl {
   background: rgba(56, 189, 248, 0.26); color: #fff; border-radius: 6px; padding: 0 2px;
@@ -1465,6 +1468,8 @@ audio {
   display: flex;
   align-items: center;
   gap: 14px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
   padding: 10px 16px;
   border-radius: 9999px;
   background: var(--ui-glass-strong);
@@ -1474,10 +1479,13 @@ audio {
   box-shadow: var(--ui-shadow-lift), var(--ui-rim);
 }
 .nb-ok {
-  font-size: 12px; font-weight: 700; color: var(--ui-green);
+  font-size: 12px; font-weight: 700; color: var(--ui-green); white-space: nowrap;
 }
 .nb-actions {
   display: flex; gap: 8px;
+}
+.nb-actions .btn {
+  white-space: nowrap;
 }
 /* ==========================================================================
  * 12. 焦点可见与可读性强化：内容玻璃用深色版，界面玻璃（Dock/顶栏/胶囊）保持亮白
@@ -2233,7 +2241,7 @@ body[data-zone="portfolio"] .nav-btn[data-page="about"] {
   .pf-course-summary,
   .pf-author-grid,
   .guide-columns {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .topbar {
     height: 56px;
@@ -2398,7 +2406,15 @@ body[data-zone="portfolio"] .nav-btn[data-page="about"] {
   }
   .next-bar {
     bottom: 96px;
-    padding: 8px 12px;
+    gap: 8px;
+    padding: 7px 10px;
+  }
+  .next-bar .nb-ok {
+    font-size: 11px;
+  }
+  .next-bar .btn {
+    padding: 6px 10px;
+    font-size: 11px;
   }
   .toast {
     bottom: 150px;
